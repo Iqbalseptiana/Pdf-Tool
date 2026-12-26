@@ -1,0 +1,1801 @@
+﻿<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PDF Tool — Offline Desktop Edition</title>
+  <!-- Referensi PDF.js LOKAL (simpan pdf.min.js & pdf.worker.min.js di folder yang sama) -->
+  <script src="./pdf.min.js"></script>
+  <style>
+    :root {
+      --bg: #f3f6fa;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --primary: #dc2626;
+      --primary-hover: #b91c1c;
+      --primary-light: #fef2f2;
+      --accent: #0f172a;
+      --text: #1e293b;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+      --danger: #ef4444;
+      --danger-light: #fef2f2;
+      --success: #10b981;
+      --success-light: #ecfdf5;
+      --warning-bg: #fffbeb;
+      --warning-border: #fde68a;
+      --warning-text: #92400e;
+      --radius: 12px;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+      --shadow-lg: 0 10px 25px rgba(15, 23, 42, 0.12);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Header */
+    header {
+      background: var(--accent);
+      color: #fff;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+    }
+
+    .brand-logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #ef4444, #b91c1c);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 16px;
+      letter-spacing: -0.5px;
+      color: #fff;
+      box-shadow: 0 2px 6px rgba(220,38,38,0.45);
+    }
+
+    .brand-text h1 {
+      font-size: 18px;
+      font-weight: 700;
+      line-height: 1.1;
+    }
+
+    .brand-text span {
+      font-size: 11px;
+      color: #94a3b8;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .badge-offline {
+      background: rgba(16, 185, 129, 0.16);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .badge-offline::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #10b981;
+    }
+
+    .badge-engine {
+      font-size: 11.5px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-weight: 600;
+      border: 1px solid rgba(255,255,255,0.2);
+      color: #e2e8f0;
+      background: rgba(255,255,255,0.08);
+    }
+
+    .badge-engine.ok {
+      border-color: rgba(16,185,129,0.45);
+      color: #6ee7b7;
+      background: rgba(16,185,129,0.14);
+    }
+
+    .badge-engine.warn {
+      border-color: rgba(245,158,11,0.5);
+      color: #fcd34d;
+      background: rgba(245,158,11,0.15);
+    }
+
+    /* Main Layout */
+    main {
+      flex: 1;
+      max-width: 1220px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 24px 20px 48px;
+    }
+
+    /* Notice Banner if pdf.min.js missing */
+    .engine-banner {
+      display: none;
+      background: var(--warning-bg);
+      border: 1px solid var(--warning-border);
+      color: var(--warning-text);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      margin-bottom: 18px;
+      font-size: 13.5px;
+      line-height: 1.5;
+    }
+
+    .engine-banner.show { display: block; }
+    .engine-banner code {
+      background: rgba(146,64,14,0.1);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12.5px;
+    }
+
+    /* Home Toolbox Grid */
+    .hero-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .hero-bar h2 {
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .hero-bar p {
+      font-size: 14px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .search-box {
+      position: relative;
+      width: 280px;
+      max-width: 100%;
+    }
+
+    .search-box input {
+      width: 100%;
+      padding: 10px 14px 10px 38px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .search-box input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(220,38,38,0.12);
+    }
+
+    .search-box svg {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+    }
+
+    .tools-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 16px;
+    }
+
+    .tool-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: var(--shadow);
+      position: relative;
+    }
+
+    .tool-card:hover {
+      transform: translateY(-3px);
+      box-shadow: var(--shadow-lg);
+      border-color: #fecaca;
+    }
+
+    .tool-card.featured {
+      border: 2px solid #fca5a5;
+      background: linear-gradient(180deg, #fef2f2 0%, #ffffff 55%);
+    }
+
+    .tool-badge {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .tool-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 11px;
+      display: grid;
+      place-items: center;
+      font-size: 22px;
+    }
+
+    .tool-card h3 {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .tool-card p {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    /* Tool Workspace */
+    .workspace {
+      display: none;
+      animation: fadeIn 0.2s ease;
+    }
+
+    .workspace.active { display: block; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .workspace-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .workspace-title {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .workspace-title h2 {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .workspace-title p {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 9px 16px;
+      border-radius: 8px;
+      font-size: 13.5px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    }
+
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+
+    .btn-secondary { background: var(--surface); color: var(--text); border-color: var(--border); }
+    .btn-secondary:hover:not(:disabled) { background: var(--surface-2); border-color: #cbd5e1; }
+
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-success:hover:not(:disabled) { background: #059669; }
+
+    .btn-danger { background: var(--danger-light); color: var(--danger); border-color: #fecaca; }
+    .btn-danger:hover:not(:disabled) { background: #fee2e2; }
+
+    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 6px; }
+
+    /* Dropzone */
+    .dropzone {
+      background: var(--surface);
+      border: 2px dashed #fca5a5;
+      border-radius: var(--radius);
+      padding: 36px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.12s;
+      margin-bottom: 18px;
+    }
+
+    .dropzone:hover, .dropzone.dragover {
+      background: var(--primary-light);
+      border-color: var(--primary);
+      transform: scale(1.005);
+    }
+
+    .dropzone .icon { font-size: 38px; margin-bottom: 10px; }
+    .dropzone h3 { font-size: 16px; font-weight: 600; margin-bottom: 6px; color: var(--accent); }
+    .dropzone p { font-size: 13px; color: var(--text-muted); margin-bottom: 14px; }
+
+    .dropzone-btns {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    /* Progress Bar */
+    .render-progress {
+      display: none;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 16px;
+      margin-bottom: 14px;
+      align-items: center;
+      gap: 14px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--accent);
+    }
+    .render-progress.show { display: flex; }
+    .progress-track {
+      flex: 1;
+      height: 8px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--primary);
+      transition: width 0.15s ease;
+    }
+
+    /* Toolbar */
+    .toolbar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .toolbar-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .info-pill {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-weight: 500;
+    }
+
+    /* Organize Pages Grid */
+    .pages-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 16px;
+      min-height: 120px;
+    }
+
+    .page-card {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      cursor: grab;
+      user-select: none;
+      transition: transform 0.12s, box-shadow 0.12s, border-color 0.12s;
+      position: relative;
+    }
+
+    .page-card:active { cursor: grabbing; }
+    .page-card.dragging { opacity: 0.45; transform: scale(0.97); }
+    .page-card.drag-over { border-color: var(--primary); background: var(--primary-light); }
+
+    .page-thumb-wrap {
+      width: 100%;
+      aspect-ratio: 3 / 4;
+      background: #e2e8f0;
+      border-radius: 6px;
+      overflow: hidden;
+      display: grid;
+      place-items: center;
+      position: relative;
+      cursor: zoom-in;
+    }
+
+    .page-thumb-wrap img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      background: #fff;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+      transition: transform 0.2s ease;
+    }
+
+    .page-num-badge {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      background: rgba(15,23,42,0.82);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 5px;
+      z-index: 2;
+    }
+
+    .page-rot-badge {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      background: rgba(220,38,38,0.92);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 5px;
+      z-index: 2;
+    }
+
+    .zoom-hint {
+      position: absolute;
+      bottom: 6px;
+      right: 6px;
+      background: rgba(15,23,42,0.72);
+      color: #fff;
+      font-size: 11px;
+      padding: 3px 6px;
+      border-radius: 5px;
+      opacity: 0;
+      transition: opacity 0.15s;
+    }
+    .page-thumb-wrap:hover .zoom-hint { opacity: 1; }
+
+    .page-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-align: center;
+    }
+
+    .page-actions {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 4px;
+    }
+
+    .page-actions button {
+      padding: 5px 0;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      border-radius: 5px;
+      cursor: pointer;
+      font-size: 13px;
+      transition: background 0.12s;
+    }
+
+    .page-actions button:hover { background: #e2e8f0; }
+    .page-actions button.del:hover { background: #fee2e2; color: var(--danger); border-color: #fecaca; }
+
+    /* Modal Preview Zoom */
+    .preview-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.85);
+      z-index: 200;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      padding: 20px;
+    }
+    .preview-modal.show { display: flex; }
+
+    .preview-topbar {
+      width: 100%;
+      max-width: 960px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: #fff;
+      margin-bottom: 12px;
+      gap: 12px;
+    }
+    .preview-topbar strong { font-size: 15px; }
+
+    .preview-stage {
+      flex: 1;
+      width: 100%;
+      max-width: 960px;
+      overflow: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255,255,255,0.06);
+      border-radius: 12px;
+      padding: 20px;
+    }
+    .preview-stage img {
+      max-height: 78vh;
+      max-width: 100%;
+      background: #fff;
+      box-shadow: 0 12px 35px rgba(0,0,0,0.4);
+      border-radius: 4px;
+      transition: transform 0.2s ease;
+    }
+
+    /* Panel Card for simple tools */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+      margin-bottom: 16px;
+    }
+
+    .form-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: flex-end;
+      margin-top: 12px;
+    }
+
+    .form-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 180px;
+      flex: 1;
+    }
+
+    .form-field label { font-size: 13px; font-weight: 600; color: var(--text); }
+    .form-field input, .form-field select {
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 13.5px;
+      outline: none;
+    }
+    .form-field input:focus, .form-field select:focus { border-color: var(--primary); }
+
+    .file-list { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
+    .file-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 13.5px;
+    }
+    .file-item-meta { display: flex; align-items: center; gap: 10px; }
+    .file-item small { color: var(--text-muted); }
+
+    /* Status toast */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: var(--accent);
+      color: #fff;
+      padding: 12px 18px;
+      border-radius: 10px;
+      font-size: 13.5px;
+      font-weight: 500;
+      box-shadow: var(--shadow-lg);
+      display: none;
+      align-items: center;
+      gap: 8px;
+      z-index: 250;
+    }
+    .toast.show { display: flex; }
+
+    /* Meta table */
+    .meta-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13.5px; }
+    .meta-table th, .meta-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; }
+    .meta-table th { width: 200px; color: var(--text-muted); font-weight: 600; background: var(--surface-2); }
+
+    footer {
+      text-align: center;
+      padding: 18px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand" onclick="goHome()">
+      <div class="brand-logo" style="font-size:12px;letter-spacing:0.3px;">PDF</div>
+      <div class="brand-text">
+        <h1>PDF Tool</h1>
+        <span>Offline Desktop Edition — 100% Lokal di Browser</span>
+      </div>
+    </div>
+    <div class="header-actions">
+      <div class="badge-engine" id="engineBadge">Memeriksa PDF.js…</div>
+      <div class="badge-offline">Mode Offline Aktif</div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Banner peringatan jika pdf.min.js belum diletakkan di folder yang sama -->
+    <div class="engine-banner" id="engineBanner">
+      <strong>Perhatian: File <code>pdf.min.js</code> lokal belum ditemukan di folder yang sama.</strong><br/>
+      Agar preview isi halaman PDF asli tampil (bukan template), letakkan file <code>pdf.min.js</code> dan <code>pdf.worker.min.js</code> satu folder dengan <code>pdf_tool_offline.html</code>, lalu muat ulang halaman. File gambar (JPG/PNG/WebP) tetap langsung tampil normal.
+    </div>
+
+    <!-- HOME VIEW -->
+    <section id="homeView">
+      <div class="hero-bar">
+        <div>
+          <h2>Semua Alat PDF</h2>
+          <p>Pilih alat yang ingin digunakan. Semua proses berjalan lokal di komputer Anda tanpa mengunggah file ke server.</p>
+        </div>
+        <div class="search-box">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input type="text" id="toolSearch" placeholder="Cari alat (misal: Organize)..." oninput="filterTools()" />
+        </div>
+      </div>
+
+      <div class="tools-grid" id="toolsGrid"></div>
+    </section>
+
+    <!-- ORGANIZE PDF WORKSPACE -->
+    <section id="organizeView" class="workspace">
+      <div class="workspace-header">
+        <div class="workspace-title">
+          <button class="btn btn-secondary" onclick="goHome()">← Kembali</button>
+          <div>
+            <h2>Organize PDF</h2>
+            <p>Urutkan ulang (drag & drop), preview zoom, putar, duplikasi, atau hapus halaman PDF / gambar lalu simpan sebagai PDF baru.</p>
+          </div>
+        </div>
+        <div class="toolbar-group">
+          <button class="btn btn-secondary" onclick="loadSamplePages()">✨ Muat Contoh</button>
+          <button class="btn btn-success" id="btnExportOrganize" onclick="exportOrganizedPDF()" disabled>💾 Simpan & Export PDF</button>
+        </div>
+      </div>
+
+      <div class="dropzone" id="organizeDrop" onclick="document.getElementById('organizeInput').click()">
+        <input type="file" id="organizeInput" accept="image/*,.pdf" multiple hidden onchange="handleOrganizeFiles(this.files)" />
+        <div class="icon">🗂️</div>
+        <h3>Tarik & lepas file PDF atau gambar di sini</h3>
+        <p>Setiap halaman PDF akan dirender secara lokal menjadi thumbnail asli menggunakan <code>pdf.min.js</code>.</p>
+        <div class="dropzone-btns" onclick="event.stopPropagation()">
+          <button class="btn btn-primary" onclick="document.getElementById('organizeInput').click()">Pilih File PDF / Gambar</button>
+          <button class="btn btn-secondary" onclick="loadSamplePages()">Muat 6 Contoh Halaman</button>
+        </div>
+      </div>
+
+      <div class="render-progress" id="renderProgress">
+        <span id="renderStatusText">Merender halaman PDF…</span>
+        <div class="progress-track"><div class="progress-fill" id="renderProgressFill"></div></div>
+      </div>
+
+      <div class="toolbar">
+        <div class="toolbar-group">
+          <span class="info-pill" id="pageCountPill">0 halaman</span>
+          <button class="btn btn-secondary btn-sm" onclick="addBlankPage()">+ Halaman Kosong</button>
+          <button class="btn btn-secondary btn-sm" onclick="rotateAll(90)">↻ Putar Semua +90°</button>
+          <button class="btn btn-secondary btn-sm" onclick="reversePages()">⇄ Balik Urutan</button>
+          <button class="btn btn-secondary btn-sm" onclick="sortPagesByName()">A→Z Urutkan Nama</button>
+        </div>
+        <div class="toolbar-group">
+          <button class="btn btn-danger btn-sm" onclick="clearOrganizePages()">🗑 Hapus Semua</button>
+        </div>
+      </div>
+
+      <div class="pages-grid" id="organizeGrid"></div>
+    </section>
+
+    <!-- MERGE PDF WORKSPACE -->
+    <section id="mergeView" class="workspace">
+      <div class="workspace-header">
+        <div class="workspace-title">
+          <button class="btn btn-secondary" onclick="goHome()">← Kembali</button>
+          <div>
+            <h2>Merge PDF</h2>
+            <p>Gabungkan beberapa file gambar atau PDF menjadi satu dokumen PDF terurut.</p>
+          </div>
+        </div>
+        <button class="btn btn-success" onclick="exportMergedFiles()">💾 Gabungkan & Export PDF</button>
+      </div>
+      <div class="dropzone" id="mergeDrop" onclick="document.getElementById('mergeInput').click()">
+        <input type="file" id="mergeInput" accept=".pdf,image/*" multiple hidden onchange="handleMergeFiles(this.files)" />
+        <div class="icon">📎</div>
+        <h3>Tarik & lepas file PDF atau gambar di sini</h3>
+        <p>Mendukung banyak file sekaligus. Klik atau seret file ke area ini untuk menambah ke daftar penggabungan.</p>
+        <div class="dropzone-btns" onclick="event.stopPropagation()">
+          <button class="btn btn-primary" onclick="document.getElementById('mergeInput').click()">Pilih File PDF / Gambar</button>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="toolbar-group" style="justify-content: space-between;">
+          <strong>Daftar File (<span id="mergeCount">0</span>)</strong>
+          <button class="btn btn-secondary btn-sm" onclick="mergeFiles=[];renderMergeList()">Bersihkan Daftar</button>
+        </div>
+        <div class="file-list" id="mergeList">
+          <div style="color:var(--text-muted);font-size:13px;">Belum ada file yang dipilih.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SPLIT PDF WORKSPACE -->
+    <section id="splitView" class="workspace">
+      <div class="workspace-header">
+        <div class="workspace-title">
+          <button class="btn btn-secondary" onclick="goHome()">← Kembali</button>
+          <div>
+            <h2>Split PDF</h2>
+            <p>Pisahkan halaman dokumen berdasarkan rentang nomor halaman tertentu.</p>
+          </div>
+        </div>
+      </div>
+      <div class="dropzone" id="splitDrop" onclick="document.getElementById('splitInput').click()">
+        <input type="file" id="splitInput" accept=".pdf,image/*" hidden onchange="handleSplitFile(this.files)" />
+        <div class="icon">✂️</div>
+        <h3>Tarik & lepas file PDF atau gambar di sini</h3>
+        <p>Atau klik tombol di bawah untuk memilih file sumber yang ingin dipisahkan halamannya.</p>
+        <div class="dropzone-btns" onclick="event.stopPropagation()">
+          <button class="btn btn-primary" onclick="document.getElementById('splitInput').click()">Pilih File PDF / Gambar</button>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="form-row">
+          <div class="form-field">
+            <label>Rentang Halaman (contoh: 1-3, 5)</label>
+            <input type="text" id="splitRange" value="1-2" placeholder="1-3, 5" />
+          </div>
+          <button class="btn btn-primary" onclick="executeSplit()">✂️ Proses Split</button>
+        </div>
+        <p id="splitInfo" style="margin-top:12px;font-size:13px;color:var(--text-muted);">
+          Belum ada file yang dipilih. Tip: Setelah diproses, file akan dibuka di <strong>Organize PDF</strong> agar Anda bisa memeriksa dan menghapus halaman secara visual.
+        </p>
+      </div>
+    </section>
+
+    <!-- ROTATE PDF WORKSPACE -->
+    <section id="rotateView" class="workspace">
+      <div class="workspace-header">
+        <div class="workspace-title">
+          <button class="btn btn-secondary" onclick="goHome()">← Kembali</button>
+          <div>
+            <h2>Rotate PDF</h2>
+            <p>Putar orientasi halaman dokumen 90°, 180°, atau 270° secara instan.</p>
+          </div>
+        </div>
+        <button class="btn btn-primary" onclick="openTool('organize')">Buka di Organize PDF →</button>
+      </div>
+      <div class="dropzone" id="rotateDrop" onclick="document.getElementById('rotateInput').click()">
+        <input type="file" id="rotateInput" accept="image/*,.pdf" multiple hidden onchange="handleRotateFiles(this.files)" />
+        <div class="icon">🔄</div>
+        <h3>Tarik & lepas file PDF atau gambar di sini</h3>
+        <p>File akan langsung dirender di ruang kerja <strong>Organize PDF</strong> agar Anda dapat memutar setiap halaman atau seluruh halaman sekaligus.</p>
+        <div class="dropzone-btns" onclick="event.stopPropagation()">
+          <button class="btn btn-primary" onclick="document.getElementById('rotateInput').click()">Pilih File PDF / Gambar</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- IMAGES TO PDF WORKSPACE -->
+    <section id="img2pdfView" class="workspace">
+      <div class="workspace-header">
+        <div class="workspace-title">
+          <button class="btn btn-secondary" onclick="goHome()">← Kembali</button>
+          <div>
+            <h2>Images to PDF</h2>
+            <p>Konversi foto/gambar (JPG, PNG, WebP) atau file PDF menjadi satu file PDF rapi.</p>
+          </div>
+        </div>
+        <button class="btn btn-success" onclick="exportOrganizedPDF()">💾 Export ke PDF</button>
+      </div>
+      <div class="dropzone" id="img2pdfDrop" onclick="document.getElementById('img2pdfInput').click()">
+        <input type="file" id="img2pdfInput" accept="image/*,.pdf" multiple hidden onchange="handleImg2PdfFiles(this.files)" />
+        <div class="icon">🖼️</div>
+        <h3>Tarik & lepas gambar atau file PDF di sini</h3>
+        <p>Mendukung JPG, PNG, WebP, dan PDF. File akan otomatis dimuat ke editor Organize PDF untuk diurutkan sebelum disimpan ke PDF.</p>
+        <div class="dropzone-btns" onclick="event.stopPropagation()">
+          <button class="btn btn-primary" onclick="document.getElementById('img2pdfInput').click()">Pilih Gambar / PDF</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- PDF TO IMAGE WORKSPACE -->
+    <section id="pdf2imgView" class="workspace">
+      <div class="workspace-header">
+        <div class="workspace-title">
+          <button class="btn btn-secondary" onclick="goHome()">← Kembali</button>
+          <div>
+            <h2>PDF to Image</h2>
+            <p>Konversi setiap halaman file PDF menjadi gambar PNG atau JPG secara lokal menggunakan <code>pdf.min.js</code>.</p>
+          </div>
+        </div>
+        <button class="btn btn-success" id="btnDownloadAllImgs" onclick="downloadAllPdfImages()" disabled>💾 Unduh Semua Gambar</button>
+      </div>
+
+      <div class="dropzone" id="pdf2imgDrop" onclick="document.getElementById('pdf2imgInput').click()">
+        <input type="file" id="pdf2imgInput" accept=".pdf" hidden onchange="handlePdf2ImgFile(this.files)" />
+        <div class="icon">📸</div>
+        <h3>Tarik & lepas file PDF di sini</h3>
+        <p>Setiap halaman PDF akan dirender menjadi gambar siap unduh (PNG / JPG).</p>
+        <div class="dropzone-btns" onclick="event.stopPropagation()">
+          <button class="btn btn-primary" onclick="document.getElementById('pdf2imgInput').click()">Pilih File PDF</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="form-row">
+          <div class="form-field">
+            <label>Format Gambar</label>
+            <select id="pdf2imgFormat">
+              <option value="png" selected>PNG (Kualitas Jernih / Lossless)</option>
+              <option value="jpeg">JPG (Ukuran Lebih Kecil)</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label>Resolusi / Skala</label>
+            <select id="pdf2imgScale">
+              <option value="1">Standar (1x)</option>
+              <option value="1.5" selected>Tinggi (1.5x)</option>
+              <option value="2">Sangat Tinggi (2x)</option>
+            </select>
+          </div>
+          <button class="btn btn-primary" onclick="reconvertPdf2Img()">🔄 Konversi Ulang</button>
+          <button class="btn btn-danger" onclick="clearPdf2Img()">🗑 Bersihkan</button>
+        </div>
+        <p id="pdf2imgStatus" style="margin-top:12px;font-size:13px;color:var(--text-muted);">
+          Belum ada file PDF yang dipilih.
+        </p>
+      </div>
+
+      <div class="pages-grid" id="pdf2imgGrid"></div>
+    </section>
+
+    <!-- PAGE NUMBERS WORKSPACE -->
+    <section id="numbersView" class="workspace">
+      <div class="workspace-header">
+        <div class="workspace-title">
+          <button class="btn btn-secondary" onclick="goHome()">← Kembali</button>
+          <div>
+            <h2>Add Page Numbers</h2>
+            <p>Tambahkan penomoran halaman otomatis saat mengekspor dari Organize PDF.</p>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="form-row">
+          <div class="form-field">
+            <label>Tampilkan Nomor Halaman Saat Export PDF</label>
+            <select id="optPageNumbers">
+              <option value="none" selected>Tidak ada nomor halaman</option>
+              <option value="bottom-center">Bawah Tengah (Halaman 1 dari N)</option>
+              <option value="bottom-right">Bawah Kanan (1 / N)</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label>Ukuran Kertas</label>
+            <select id="optPageSize">
+              <option value="a4" selected>A4 (210 × 297 mm)</option>
+              <option value="letter">Letter (216 × 279 mm)</option>
+            </select>
+          </div>
+          <button class="btn btn-primary" onclick="saveNumberOpts()">Terapkan & Buka Organize</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL PREVIEW ZOOM -->
+  <div class="preview-modal" id="previewModal" onclick="if(event.target===this) closePreviewModal()">
+    <div class="preview-topbar">
+      <strong id="previewTitle">Preview Halaman</strong>
+      <div class="toolbar-group">
+        <button class="btn btn-secondary btn-sm" onclick="navPreview(-1)">← Sebelumnya</button>
+        <button class="btn btn-secondary btn-sm" onclick="navPreview(1)">Berikutnya →</button>
+        <button class="btn btn-secondary btn-sm" onclick="rotatePreview(90)">↻ Putar +90°</button>
+        <button class="btn btn-danger btn-sm" onclick="closePreviewModal()">✕ Tutup</button>
+      </div>
+    </div>
+    <div class="preview-stage">
+      <img id="previewImg" src="" alt="Preview Halaman" />
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <footer>
+    Create By IQBAL SEPTIANA CSSO THAMRIN &#x1F60E;
+  </footer>
+
+  <script>
+    // ================== CEK & KONFIGURASI PDF.JS LOKAL ==================
+    const hasPdfJs = typeof window.pdfjsLib !== 'undefined';
+    if (hasPdfJs) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = './pdf.worker.min.js';
+      const badge = document.getElementById('engineBadge');
+      badge.textContent = 'PDF.js Lokal: Aktif';
+      badge.classList.add('ok');
+    } else {
+      const badge = document.getElementById('engineBadge');
+      badge.textContent = 'PDF.js Lokal: Tidak Ditemukan';
+      badge.classList.add('warn');
+      document.getElementById('engineBanner').classList.add('show');
+    }
+
+    // ================== DATA ALAT ==================
+    const TOOLS = [
+      { id: 'organize', title: 'Organize PDF', desc: 'Urutkan ulang (drag & drop), preview zoom, putar, duplikasi, atau hapus halaman PDF dengan mudah.', icon: '🗂️', color: '#dbeafe', featured: true, badge: 'Populer' },
+      { id: 'merge', title: 'Merge PDF', desc: 'Gabungkan beberapa file dokumen atau gambar menjadi satu file PDF utuh.', icon: '📎', color: '#e0e7ff' },
+      { id: 'split', title: 'Split PDF', desc: 'Pisahkan halaman dokumen berdasarkan rentang nomor halaman.', icon: '✂️', color: '#fee2e2' },
+      { id: 'rotate', title: 'Rotate PDF', desc: 'Putar halaman dokumen 90°, 180°, atau 270° secara massal atau per halaman.', icon: '🔄', color: '#dcfce7' },
+      { id: 'img2pdf', title: 'Images to PDF', desc: 'Ubah file gambar (PNG, JPG, WebP) atau PDF menjadi dokumen PDF.', icon: '🖼️', color: '#fef3c7' },
+      { id: 'numbers', title: 'Add Page Numbers', desc: 'Atur opsi penomoran halaman otomatis & ukuran kertas saat export.', icon: '🔢', color: '#f3e8ff' },
+      { id: 'delete', title: 'Delete PDF Pages', desc: 'Hapus halaman yang tidak diinginkan melalui tampilan grid visual.', icon: '🗑️', color: '#ffe4e6', target: 'organize' },
+      { id: 'pdf2img', title: 'PDF to Image', desc: 'Konversi setiap halaman PDF menjadi gambar (PNG / JPG) berkualitas tinggi secara lokal.', icon: '📸', color: '#e0f2fe' }
+    ];
+
+    let organizePages = []; // { id, name, dataUrl, rotation, type }
+    let mergeFiles = [];
+    let draggedIndex = null;
+    let previewIndex = -1;
+    let exportPrefs = { pageNumbers: 'none', pageSize: 'a4' };
+
+    // ================== HELPER DRAG & DROP UNTUK SEMUA MENU ==================
+    function setupDropzone(elementId, onFiles) {
+      const el = document.getElementById(elementId);
+      if (!el) return;
+      ['dragenter', 'dragover'].forEach(evt => {
+        el.addEventListener(evt, e => {
+          e.preventDefault();
+          e.stopPropagation();
+          el.classList.add('dragover');
+        });
+      });
+      ['dragleave', 'drop'].forEach(evt => {
+        el.addEventListener(evt, e => {
+          e.preventDefault();
+          e.stopPropagation();
+          el.classList.remove('dragover');
+        });
+      });
+      el.addEventListener('drop', e => {
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+          onFiles(e.dataTransfer.files);
+        }
+      });
+    }
+
+    // Aktifkan Drag & Drop di Organize, Merge, Split, Rotate, dan Images to PDF
+    setupDropzone('organizeDrop', handleOrganizeFiles);
+    setupDropzone('mergeDrop', handleMergeFiles);
+    setupDropzone('splitDrop', handleSplitFile);
+    setupDropzone('rotateDrop', handleRotateFiles);
+    setupDropzone('img2pdfDrop', handleImg2PdfFiles);
+    setupDropzone('pdf2imgDrop', handlePdf2ImgFile);
+
+    // ================== RENDER HOME ==================
+    function renderTools(filter = '') {
+      const grid = document.getElementById('toolsGrid');
+      const q = filter.trim().toLowerCase();
+      grid.innerHTML = '';
+      TOOLS.filter(t => t.title.toLowerCase().includes(q) || t.desc.toLowerCase().includes(q)).forEach(tool => {
+        const card = document.createElement('div');
+        card.className = 'tool-card' + (tool.featured ? ' featured' : '');
+        card.onclick = () => openTool(tool.target || tool.id);
+        card.innerHTML = `
+          ${tool.badge ? `<span class="tool-badge">${tool.badge}</span>` : ''}
+          <div class="tool-icon" style="background:${tool.color}">${tool.icon}</div>
+          <h3>${tool.title}</h3>
+          <p>${tool.desc}</p>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function filterTools() {
+      renderTools(document.getElementById('toolSearch').value);
+    }
+
+    function goHome() {
+      document.getElementById('homeView').style.display = 'block';
+      document.querySelectorAll('.workspace').forEach(w => w.classList.remove('active'));
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function openTool(id) {
+      document.getElementById('homeView').style.display = 'none';
+      document.querySelectorAll('.workspace').forEach(w => w.classList.remove('active'));
+      const el = document.getElementById(id + 'View');
+      if (el) el.classList.add('active');
+      if (id === 'organize') renderOrganizeGrid();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 3200);
+    }
+
+    function setRenderProgress(show, text = '', percent = 0) {
+      const box = document.getElementById('renderProgress');
+      const lbl = document.getElementById('renderStatusText');
+      const fill = document.getElementById('renderProgressFill');
+      if (show) {
+        box.classList.add('show');
+        lbl.textContent = text;
+        fill.style.width = `${percent}%`;
+      } else {
+        box.classList.remove('show');
+        fill.style.width = '0%';
+      }
+    }
+
+    // ================== ORGANIZE PDF ==================
+    function createPlaceholderCanvasDataUrl(title, subtitle, color) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 450;
+      canvas.height = 600;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, 450, 600);
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, 450, 18);
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(2, 2, 446, 596);
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 34px Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(title, 225, 110);
+      ctx.fillStyle = '#64748b';
+      ctx.font = '18px Arial, sans-serif';
+      ctx.fillText(subtitle, 225, 148);
+      ctx.fillStyle = '#e2e8f0';
+      for (let i = 0; i < 8; i++) {
+        const w = i % 3 === 2 ? 220 : 340;
+        ctx.fillRect(55, 200 + i * 32, w, 14);
+      }
+      ctx.fillStyle = color;
+      ctx.font = 'bold 16px Arial, sans-serif';
+      ctx.fillText('PDF TOOL OFFLINE PREVIEW', 225, 540);
+      return canvas.toDataURL('image/png');
+    }
+
+    function loadSamplePages() {
+      const palette = ['#dc2626', '#059669', '#d97706', '#7c3aed', '#dc2626', '#0891b2'];
+      const labels = ['Sampul Laporan', 'Daftar Isi', 'Ringkasan Eksekutif', 'Data & Grafik', 'Analisis Utama', 'Lampiran'];
+      organizePages = labels.map((lbl, idx) => ({
+        id: 'sample_' + Date.now() + '_' + idx,
+        name: `${String(idx + 1).padStart(2, '0')}_${lbl.replace(/\s+/g, '_')}.pdf`,
+        dataUrl: createPlaceholderCanvasDataUrl(`Halaman ${idx + 1}`, lbl, palette[idx % palette.length]),
+        rotation: 0,
+        type: 'sample'
+      }));
+      renderOrganizeGrid();
+      showToast('6 contoh halaman berhasil dimuat! Klik gambar untuk preview zoom.');
+    }
+
+    async function handleOrganizeFiles(files) {
+      const fileArr = Array.from(files);
+      for (const file of fileArr) {
+        if (file.type.startsWith('image/')) {
+          const dataUrl = await readFileAsDataUrl(file);
+          organizePages.push({
+            id: 'img_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+            name: file.name,
+            dataUrl,
+            rotation: 0,
+            type: 'image'
+          });
+          renderOrganizeGrid();
+        } else if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+          await renderPdfFilePages(file);
+        }
+      }
+    }
+
+    async function handleRotateFiles(files) {
+      openTool('organize');
+      await handleOrganizeFiles(files);
+    }
+
+    async function handleImg2PdfFiles(files) {
+      openTool('organize');
+      await handleOrganizeFiles(files);
+    }
+
+    function readFileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = e => resolve(e.target.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function renderPdfFilePages(file) {
+      const buffer = await file.arrayBuffer();
+      if (typeof window.pdfjsLib !== 'undefined') {
+        try {
+          setRenderProgress(true, `Membaca ${file.name}…`, 5);
+          const pdfDoc = await pdfjsLib.getDocument({ data: buffer }).promise;
+          const total = pdfDoc.numPages;
+
+          for (let pageNum = 1; pageNum <= total; pageNum++) {
+            setRenderProgress(
+              true,
+              `Merender ${file.name} — Halaman ${pageNum} dari ${total}…`,
+              Math.round((pageNum / total) * 100)
+            );
+            const page = await pdfDoc.getPage(pageNum);
+            const viewport = page.getViewport({ scale: 2.0 });
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = viewport.width;
+            canvas.height = viewport.height;
+            await page.render({ canvasContext: ctx, viewport }).promise;
+
+            organizePages.push({
+              id: 'pdf_' + Date.now() + '_' + pageNum + '_' + Math.random().toString(36).slice(2, 6),
+              name: `${file.name} (Hal. ${pageNum})`,
+              dataUrl: canvas.toDataURL('image/png'),
+              rotation: 0,
+              type: 'pdf-rendered'
+            });
+          }
+          setRenderProgress(false);
+          renderOrganizeGrid();
+          showToast(`${file.name} berhasil dirender (${total} halaman asli).`);
+          return;
+        } catch (err) {
+          setRenderProgress(false);
+          console.error(err);
+          showToast('Gagal merender via pdf.min.js lokal. Pastikan pdf.worker.min.js ada di folder yang sama.');
+        }
+      }
+
+      // Fallback hanya jika pdf.min.js tidak tersedia
+      const bytes = new Uint8Array(buffer);
+      const count = estimatePdfPages(bytes);
+      for (let i = 1; i <= count; i++) {
+        organizePages.push({
+          id: 'pdf_fb_' + Date.now() + '_' + i + '_' + Math.random().toString(36).slice(2, 6),
+          name: `${file.name} (Hal. ${i})`,
+          dataUrl: createPlaceholderCanvasDataUrl(`Hal. ${i}`, file.name.slice(0, 26), '#dc2626'),
+          rotation: 0,
+          type: 'pdf-ref'
+        });
+      }
+      renderOrganizeGrid();
+      showToast(`pdf.min.js tidak ditemukan — menampilkan template (${count} hal. terdeteksi).`);
+    }
+
+    function estimatePdfPages(uint8) {
+      const text = new TextDecoder('latin1').decode(uint8);
+      const matches = text.match(/\/Type\s*\/Page\b/g);
+      return matches ? Math.max(1, Math.min(matches.length, 50)) : 1;
+    }
+
+    function addBlankPage() {
+      const n = organizePages.length + 1;
+      organizePages.push({
+        id: 'blank_' + Date.now(),
+        name: `Halaman_Kosong_${n}.pdf`,
+        dataUrl: createPlaceholderCanvasDataUrl(`Halaman Kosong`, 'Ditambahkan secara lokal', '#94a3b8'),
+        rotation: 0,
+        type: 'blank'
+      });
+      renderOrganizeGrid();
+      showToast('Halaman kosong ditambahkan.');
+    }
+
+    function rotateImageBuffer(dataUrl, deg) {
+      return new Promise((resolve) => {
+        const norm = ((deg % 360) + 360) % 360;
+        if (norm === 0) {
+          resolve(dataUrl);
+          return;
+        }
+        const img = new Image();
+        img.onload = () => {
+          const swap = norm === 90 || norm === 270;
+          const canvas = document.createElement('canvas');
+          canvas.width = swap ? img.naturalHeight : img.naturalWidth;
+          canvas.height = swap ? img.naturalWidth : img.naturalHeight;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.translate(canvas.width / 2, canvas.height / 2);
+          ctx.rotate((norm * Math.PI) / 180);
+          ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+          resolve(canvas.toDataURL('image/png'));
+        };
+        img.onerror = () => resolve(dataUrl);
+        img.src = dataUrl;
+      });
+    }
+
+    async function rotatePage(idx, deg) {
+      const p = organizePages[idx];
+      if (!p) return;
+      p.dataUrl = await rotateImageBuffer(p.dataUrl, deg);
+      p.rotation = 0; // sudah diputar permanen di piksel gambar (portrait <-> landscape nyata)
+      renderOrganizeGrid();
+      if (previewIndex === idx && document.getElementById('previewModal').classList.contains('show')) {
+        openPreviewModal(idx);
+      }
+    }
+
+    async function rotateAll(deg) {
+      if (!organizePages.length) return;
+      await Promise.all(
+        organizePages.map(async (p) => {
+          p.dataUrl = await rotateImageBuffer(p.dataUrl, deg);
+          p.rotation = 0;
+        })
+      );
+      renderOrganizeGrid();
+      showToast('Semua halaman diputar +' + deg + '° (orientasi asli diperbarui).');
+    }
+
+    function duplicatePage(idx) {
+      const copy = { ...organizePages[idx], id: 'dup_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6) };
+      organizePages.splice(idx + 1, 0, copy);
+      renderOrganizeGrid();
+      showToast('Halaman diduplikasi.');
+    }
+
+    function deletePage(idx) {
+      organizePages.splice(idx, 1);
+      renderOrganizeGrid();
+    }
+
+    function reversePages() {
+      if (!organizePages.length) return;
+      organizePages.reverse();
+      renderOrganizeGrid();
+      showToast('Urutan halaman dibalik.');
+    }
+
+    function sortPagesByName() {
+      if (!organizePages.length) return;
+      organizePages.sort((a, b) => a.name.localeCompare(b.name));
+      renderOrganizeGrid();
+      showToast('Halaman diurutkan berdasarkan nama (A→Z).');
+    }
+
+    function clearOrganizePages() {
+      if (!organizePages.length) return;
+      organizePages = [];
+      renderOrganizeGrid();
+      showToast('Semua halaman dibersihkan.');
+    }
+
+    function renderOrganizeGrid() {
+      const grid = document.getElementById('organizeGrid');
+      const countPill = document.getElementById('pageCountPill');
+      const exportBtn = document.getElementById('btnExportOrganize');
+      countPill.textContent = `${organizePages.length} halaman`;
+      exportBtn.disabled = organizePages.length === 0;
+      grid.innerHTML = '';
+
+      organizePages.forEach((page, idx) => {
+        const card = document.createElement('div');
+        card.className = 'page-card';
+        card.draggable = true;
+        card.dataset.index = idx;
+
+        card.addEventListener('dragstart', e => {
+          draggedIndex = idx;
+          card.classList.add('dragging');
+          e.dataTransfer.effectAllowed = 'move';
+        });
+        card.addEventListener('dragend', () => {
+          card.classList.remove('dragging');
+          document.querySelectorAll('.page-card').forEach(c => c.classList.remove('drag-over'));
+        });
+        card.addEventListener('dragover', e => {
+          e.preventDefault();
+          if (draggedIndex !== idx) card.classList.add('drag-over');
+        });
+        card.addEventListener('dragleave', () => card.classList.remove('drag-over'));
+        card.addEventListener('drop', e => {
+          e.preventDefault();
+          card.classList.remove('drag-over');
+          if (draggedIndex === null || draggedIndex === idx) return;
+          const [moved] = organizePages.splice(draggedIndex, 1);
+          organizePages.splice(idx, 0, moved);
+          draggedIndex = null;
+          renderOrganizeGrid();
+        });
+
+        card.innerHTML = `
+          <div class="page-thumb-wrap" onclick="openPreviewModal(${idx})" title="Klik untuk preview zoom">
+            <span class="page-num-badge">${idx + 1}</span>
+            ${page.rotation ? `<span class="page-rot-badge">${page.rotation}°</span>` : ''}
+            <img src="${page.dataUrl}" alt="${page.name}" style="transform: rotate(${page.rotation}deg);" />
+            <span class="zoom-hint">🔍 Preview</span>
+          </div>
+          <div class="page-label" title="${page.name}">${page.name}</div>
+          <div class="page-actions">
+            <button title="Preview Zoom" onclick="openPreviewModal(${idx})">🔍</button>
+            <button title="Putar Kiri (-90°)" onclick="rotatePage(${idx}, -90)">↺</button>
+            <button title="Putar Kanan (+90°)" onclick="rotatePage(${idx}, 90)">↻</button>
+            <button title="Duplikasi Halaman" onclick="duplicatePage(${idx})">⧉</button>
+            <button class="del" title="Hapus Halaman" onclick="deletePage(${idx})">✕</button>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    // ================== MODAL PREVIEW ZOOM ==================
+    function openPreviewModal(idx) {
+      if (idx < 0 || idx >= organizePages.length) return;
+      previewIndex = idx;
+      const p = organizePages[idx];
+      document.getElementById('previewTitle').textContent = `Halaman ${idx + 1} / ${organizePages.length} — ${p.name}`;
+      const img = document.getElementById('previewImg');
+      img.src = p.dataUrl;
+      img.style.transform = `rotate(${p.rotation}deg)`;
+      document.getElementById('previewModal').classList.add('show');
+    }
+
+    function closePreviewModal() {
+      document.getElementById('previewModal').classList.remove('show');
+      previewIndex = -1;
+    }
+
+    function navPreview(delta) {
+      if (!organizePages.length || previewIndex < 0) return;
+      const next = (previewIndex + delta + organizePages.length) % organizePages.length;
+      openPreviewModal(next);
+    }
+
+    async function rotatePreview(deg) {
+      if (previewIndex < 0) return;
+      await rotatePage(previewIndex, deg);
+    }
+
+    document.addEventListener('keydown', e => {
+      if (!document.getElementById('previewModal').classList.contains('show')) return;
+      if (e.key === 'Escape') closePreviewModal();
+      if (e.key === 'ArrowRight') navPreview(1);
+      if (e.key === 'ArrowLeft') navPreview(-1);
+    });
+
+    // ================== EXPORT PDF (DENGAN ROTASI CANVAS NYATA) ==================
+    function bakeRotatedDataUrl(dataUrl, rotationDeg) {
+      return new Promise((resolve) => {
+        const deg = ((rotationDeg % 360) + 360) % 360;
+        if (deg === 0) {
+          resolve({ dataUrl, isLandscape: false });
+          return;
+        }
+        const img = new Image();
+        img.onload = () => {
+          const swap = deg === 90 || deg === 270;
+          const canvas = document.createElement('canvas');
+          canvas.width = swap ? img.naturalHeight : img.naturalWidth;
+          canvas.height = swap ? img.naturalWidth : img.naturalHeight;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.translate(canvas.width / 2, canvas.height / 2);
+          ctx.rotate((deg * Math.PI) / 180);
+          ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+          resolve({
+            dataUrl: canvas.toDataURL('image/png'),
+            isLandscape: canvas.width > canvas.height
+          });
+        };
+        img.onerror = () => resolve({ dataUrl, isLandscape: false });
+        img.src = dataUrl;
+      });
+    }
+
+    function getImageDimensions(dataUrl) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => resolve({ width: img.naturalWidth, height: img.naturalHeight });
+        img.onerror = () => resolve({ width: 1, height: 1.4 });
+        img.src = dataUrl;
+      });
+    }
+
+    async function exportOrganizedPDF() {
+      if (!organizePages.length) {
+        showToast('Tidak ada halaman untuk diekspor.');
+        return;
+      }
+      showToast('Menyiapkan ukuran & orientasi setiap halaman PDF…');
+      const bakedPages = await Promise.all(
+        organizePages.map(async (p) => {
+          const baked = await bakeRotatedDataUrl(p.dataUrl, p.rotation || 0);
+          const dims = await getImageDimensions(baked.dataUrl);
+          const isLandscape = dims.width > dims.height;
+          return { dataUrl: baked.dataUrl, isLandscape, name: p.name };
+        })
+      );
+
+      const win = window.open('', '_blank');
+      if (!win) {
+        showToast('Popup diblokir browser. Izinkan popup untuk menyimpan PDF.');
+        return;
+      }
+      const total = bakedPages.length;
+      const baseSize = exportPrefs.pageSize === 'letter' ? 'letter' : 'A4';
+
+      const pagesHtml = bakedPages.map((p, i) => {
+        let footer = '';
+        if (exportPrefs.pageNumbers === 'bottom-center') {
+          footer = `<div class="page-footer center">Halaman ${i + 1} dari ${total}</div>`;
+        } else if (exportPrefs.pageNumbers === 'bottom-right') {
+          footer = `<div class="page-footer right">${i + 1} / ${total}</div>`;
+        }
+        const orientClass = p.isLandscape ? 'landscape' : 'portrait';
+        return `
+          <div class="sheet ${orientClass}">
+            <img src="${p.dataUrl}" alt="${p.name}" />
+            ${footer}
+          </div>
+        `;
+      }).join('');
+
+      win.document.write(`
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <meta charset="UTF-8" />
+          <title>Export PDF — PDF Tool Offline</title>
+          <style>
+            @page { margin: 0; }
+            @page page-portrait { size: ${baseSize} portrait; margin: 0; }
+            @page page-landscape { size: ${baseSize} landscape; margin: 0; }
+            * { box-sizing: border-box; }
+            html, body {
+              margin: 0;
+              padding: 0;
+              background: #fff;
+              width: 100%;
+              height: 100%;
+            }
+            .sheet {
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              position: relative;
+              overflow: hidden;
+              margin: 0;
+              padding: 0;
+              width: 100vw;
+              height: 100vh;
+              page-break-after: always;
+              break-after: page;
+            }
+            .sheet.portrait {
+              page: page-portrait;
+            }
+            .sheet.landscape {
+              page: page-landscape;
+            }
+            .sheet:last-child {
+              page-break-after: auto;
+              break-after: auto;
+            }
+            .sheet img {
+              max-width: 100%;
+              max-height: 100%;
+              width: auto;
+              height: auto;
+              object-fit: contain;
+              display: block;
+            }
+            .page-footer {
+              position: absolute;
+              bottom: 6mm;
+              font: 11px Arial, sans-serif;
+              color: #475569;
+            }
+            .page-footer.center { left: 0; right: 0; text-align: center; }
+            .page-footer.right { right: 12mm; }
+            @media print {
+              .sheet {
+                width: 100%;
+                height: 100vh;
+              }
+            }
+          </style>
+        </head>
+        <body>${pagesHtml}<script>window.onload=()=>setTimeout(()=>window.print(),300);<\/script></body>
+        </html>
+      `);
+      win.document.close();
+    }
+
+    // ================== MERGE ==================
+    function handleMergeFiles(files) {
+      Array.from(files).forEach(f => mergeFiles.push(f));
+      renderMergeList();
+      showToast(`${files.length} file ditambahkan ke daftar Merge PDF.`);
+    }
+
+    function renderMergeList() {
+      const list = document.getElementById('mergeList');
+      document.getElementById('mergeCount').textContent = mergeFiles.length;
+      if (!mergeFiles.length) {
+        list.innerHTML = '<div style="color:var(--text-muted);font-size:13px;">Belum ada file yang dipilih.</div>';
+        return;
+      }
+      list.innerHTML = '';
+      mergeFiles.forEach((f, i) => {
+        const div = document.createElement('div');
+        div.className = 'file-item';
+        div.innerHTML = `
+          <div class="file-item-meta">
+            <strong>${i + 1}.</strong>
+            <span>${f.name}</span>
+            <small>(${(f.size / 1024).toFixed(1)} KB)</small>
+          </div>
+          <button class="btn btn-danger btn-sm" onclick="mergeFiles.splice(${i},1);renderMergeList()">Hapus</button>
+        `;
+        list.appendChild(div);
+      });
+    }
+
+    async function exportMergedFiles() {
+      if (!mergeFiles.length) {
+        showToast('Tambahkan minimal 1 file terlebih dahulu.');
+        return;
+      }
+      organizePages = [];
+      openTool('organize');
+      await handleOrganizeFiles(mergeFiles);
+      showToast('File digabungkan di Organize PDF. Klik Simpan & Export PDF.');
+    }
+
+    // ================== SPLIT ==================
+    let splitTargetFile = null;
+    function handleSplitFile(files) {
+      splitTargetFile = files[0] || null;
+      if (splitTargetFile) {
+        document.getElementById('splitInfo').innerHTML = `File dipilih: <strong>${splitTargetFile.name}</strong> (${(splitTargetFile.size/1024).toFixed(1)} KB). Klik <strong>Proses Split</strong> untuk membuka halaman di editor.`;
+        showToast(`File "${splitTargetFile.name}" siap dipisahkan.`);
+      }
+    }
+    async function executeSplit() {
+      if (!splitTargetFile) {
+        showToast('Pilih file terlebih dahulu.');
+        return;
+      }
+      organizePages = [];
+      openTool('organize');
+      await handleOrganizeFiles([splitTargetFile]);
+      showToast('Gunakan Organize PDF untuk menghapus halaman di luar rentang yang diinginkan.');
+    }
+
+    // ================== PAGE NUMBERS ==================
+    function saveNumberOpts() {
+      exportPrefs.pageNumbers = document.getElementById('optPageNumbers').value;
+      exportPrefs.pageSize = document.getElementById('optPageSize').value;
+      openTool('organize');
+      showToast('Opsi penomoran halaman & ukuran kertas disimpan!');
+    }
+
+    // ================== PDF TO IMAGE ==================
+    let pdf2imgFile = null;
+    let pdf2imgResults = []; // { name, dataUrl, ext }
+
+    async function handlePdf2ImgFile(files) {
+      const file = Array.from(files).find(f => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'));
+      if (!file) {
+        showToast('Pilih file dengan format .pdf.');
+        return;
+      }
+      pdf2imgFile = file;
+      await reconvertPdf2Img();
+    }
+
+    async function reconvertPdf2Img() {
+      if (!pdf2imgFile) {
+        showToast('Pilih file PDF terlebih dahulu.');
+        return;
+      }
+      if (typeof window.pdfjsLib === 'undefined') {
+        showToast('pdf.min.js lokal belum ditemukan. Pastikan pdf.min.js & pdf.worker.min.js ada di folder yang sama.');
+        return;
+      }
+      const fmt = document.getElementById('pdf2imgFormat').value;
+      const ext = fmt === 'jpeg' ? 'jpg' : 'png';
+      const mime = fmt === 'jpeg' ? 'image/jpeg' : 'image/png';
+      const scale = parseFloat(document.getElementById('pdf2imgScale').value) || 1.5;
+      const baseName = pdf2imgFile.name.replace(/\.pdf$/i, '');
+
+      const statusEl = document.getElementById('pdf2imgStatus');
+      const grid = document.getElementById('pdf2imgGrid');
+      const btnAll = document.getElementById('btnDownloadAllImgs');
+
+      pdf2imgResults = [];
+      grid.innerHTML = '';
+      btnAll.disabled = true;
+
+      try {
+        statusEl.textContent = `Membaca ${pdf2imgFile.name}…`;
+        const buffer = await pdf2imgFile.arrayBuffer();
+        const pdfDoc = await pdfjsLib.getDocument({ data: buffer }).promise;
+        const total = pdfDoc.numPages;
+
+        for (let pageNum = 1; pageNum <= total; pageNum++) {
+          statusEl.textContent = `Mengonversi halaman ${pageNum} dari ${total}…`;
+          const page = await pdfDoc.getPage(pageNum);
+          const viewport = page.getViewport({ scale });
+          const canvas = document.createElement('canvas');
+          const ctx = canvas.getContext('2d');
+          canvas.width = viewport.width;
+          canvas.height = viewport.height;
+          if (fmt === 'jpeg') {
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+          }
+          await page.render({ canvasContext: ctx, viewport }).promise;
+
+          const dataUrl = fmt === 'jpeg' ? canvas.toDataURL(mime, 0.92) : canvas.toDataURL(mime);
+          const outName = `${baseName}_hal_${String(pageNum).padStart(2, '0')}.${ext}`;
+          pdf2imgResults.push({ name: outName, dataUrl, ext });
+        }
+
+        renderPdf2ImgGrid();
+        btnAll.disabled = pdf2imgResults.length === 0;
+        statusEl.innerHTML = `Selesai: <strong>${pdf2imgResults.length} halaman</strong> dari <strong>${pdf2imgFile.name}</strong> siap diunduh sebagai <strong>${ext.toUpperCase()}</strong>.`;
+        showToast(`${pdf2imgResults.length} gambar berhasil dibuat!`);
+      } catch (err) {
+        console.error(err);
+        statusEl.textContent = 'Gagal mengonversi PDF. Pastikan pdf.worker.min.js berada di folder yang sama.';
+        showToast('Gagal mengonversi PDF ke gambar.');
+      }
+    }
+
+    function renderPdf2ImgGrid() {
+      const grid = document.getElementById('pdf2imgGrid');
+      grid.innerHTML = '';
+      pdf2imgResults.forEach((item, idx) => {
+        const card = document.createElement('div');
+        card.className = 'page-card';
+        card.style.cursor = 'default';
+        card.innerHTML = `
+          <div class="page-thumb-wrap" style="cursor:default;">
+            <span class="page-num-badge">${idx + 1}</span>
+            <img src="${item.dataUrl}" alt="${item.name}" />
+          </div>
+          <div class="page-label" title="${item.name}">${item.name}</div>
+          <button class="btn btn-primary btn-sm" style="width:100%;" onclick="downloadSinglePdfImage(${idx})">⬇ Unduh ${item.ext.toUpperCase()}</button>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function downloadSinglePdfImage(idx) {
+      const item = pdf2imgResults[idx];
+      if (!item) return;
+      const a = document.createElement('a');
+      a.href = item.dataUrl;
+      a.download = item.name;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+
+    function downloadAllPdfImages() {
+      if (!pdf2imgResults.length) return;
+      pdf2imgResults.forEach((_, idx) => {
+        setTimeout(() => downloadSinglePdfImage(idx), idx * 250);
+      });
+      showToast(`Mengunduh ${pdf2imgResults.length} gambar…`);
+    }
+
+    function clearPdf2Img() {
+      pdf2imgFile = null;
+      pdf2imgResults = [];
+      document.getElementById('pdf2imgGrid').innerHTML = '';
+      document.getElementById('pdf2imgStatus').textContent = 'Belum ada file PDF yang dipilih.';
+      document.getElementById('btnDownloadAllImgs').disabled = true;
+      document.getElementById('pdf2imgInput').value = '';
+    }
+
+    // Init
+    renderTools();
+  </script>
+</body>
+</html>
